@@ -75,6 +75,97 @@ button svg,
   width: min(1184px, 92%);
   margin: auto;
 }
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px auto 0;
+}
+.nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.nav button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.historyList,
+.plainList {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+.historyList li + li,
+.plainList li + li {
+  border-top: 1px solid var(--line);
+}
+.historyRun,
+.plainList li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 0;
+  text-align: left;
+}
+.historyGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.trend {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 140px;
+  margin-top: 16px;
+}
+.trendItem {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+.trendItem i {
+  display: block;
+  width: 100%;
+  border-radius: 8px 8px 0 0;
+  background: #938bfa;
+}
+.compareBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin-top: 14px;
+}
+.compareBar label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.compareBar select {
+  min-width: 180px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 9px 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
 header {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -636,6 +727,9 @@ pre {
     flex-direction: column;
     align-items: stretch;
     padding: 16px;
+  }
+  .historyGrid {
+    grid-template-columns: 1fr;
   }
   .metadata {
     font-size: 12px;

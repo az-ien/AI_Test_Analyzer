@@ -17,9 +17,23 @@ export default defineConfig({
   webServer: process.env.TEST_BUILD ? {
     command: 'npm start',
     url: 'http://127.0.0.1:5190',
-    env: { PORT: '5190', ANALYZER_AI_MODE: 'mock' },
+    env: {
+      PORT: '5190',
+      ANALYZER_AI_MODE: 'mock',
+      ANALYZER_DB: 'test-results/analyzer-test.sqlite',
+      ANALYZER_RESET: '1',
+    },
   } : [
-    { command: 'tsx backend/src/server.ts', port: 3190, env: { PORT: '3190', ANALYZER_AI_MODE: 'mock' } },
+    {
+      command: 'tsx backend/src/server.ts',
+      port: 3190,
+      env: {
+        PORT: '3190',
+        ANALYZER_AI_MODE: 'mock',
+        ANALYZER_DB: 'test-results/analyzer-test.sqlite',
+        ANALYZER_RESET: '1',
+      },
+    },
     {
       command: 'npm run dev -w frontend -- --port 5190',
       url: 'http://127.0.0.1:5190',

@@ -170,6 +170,54 @@ test('POST /api/analyze 200 classifies a locator failure and ignores injected in
   expect(analysis.explanation).toMatch(/locator failure/i);
 });
 
+test('POST /api/reports saves a run that history, analysis and comparison can read', async ({ request }) => {
+  const first = await request.post('/api/reports', { multipart: { report: file('first.json', valid) } });
+  expect(first.status()).toBe(200);
+  const saved = await first.json();
+  expect(saved.runId).toEqual(expect.any(Number));
+  const failed = saved.tests[0];
+  const analyzed = await request.post('/api/analyze', {
+    data: { test: failed, artifacts: [], runId: saved.runId },
+  });
+  expect(analyzed.status()).toBe(200);
+  const secondBody = JSON.stringify({
+    suites: [
+      {
+        specs: [
+          {
+            title: 'Cart & payment <EUR>',
+            tests: [{ results: [{ status: 'passed', duration: 12 }] }],
+          },
+        ],
+      },
+    ],
+  });
+  const second = await request.post('/api/reports', { multipart: { report: file('second.json', secondBody) } });
+  const later = await second.json();
+  const history = await request.get('/api/history');
+  expect(history.status()).toBe(200);
+  const overview = await history.json();
+  expect(overview.runs.map((run: { id: number }) => run.id)).toEqual(expect.arrayContaining([saved.runId, later.runId]));
+  expect(overview.frequentFailures[0]).toMatchObject({ title: 'Cart & payment <EUR>' });
+  expect(overview.previousIssues[0]).toMatchObject({ runId: saved.runId, category: expect.any(String) });
+  const stored = await request.get(`/api/runs/${saved.runId}`);
+  expect(stored.status()).toBe(200);
+  expect((await stored.json()).analyses[failed.id].testId).toBe(failed.id);
+  const comparison = await request.get(`/api/compare?left=${saved.runId}&right=${later.runId}`);
+  expect(comparison.status()).toBe(200);
+  expect((await comparison.json()).changes[0]).toMatchObject({
+    title: 'Cart & payment <EUR>',
+    left: 'failed',
+    right: 'passed',
+  });
+});
+
+test('GET /api/runs/:id 404 rejects a missing saved run', async ({ request }) => {
+  const response = await request.get('/api/runs/999999');
+  expect(response.status()).toBe(404);
+  expect(await response.json()).toEqual({ error: expect.any(String) });
+});
+
 test('POST /api/analyze 400 rejects a passed test and a malformed body', async ({ request }) => {
   const report = await check(request.get('/api/example'), 200);
   const passed = report!.tests.find((item) => item.status === 'passed')!;

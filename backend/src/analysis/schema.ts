@@ -36,6 +36,7 @@ export const artifactSchema = z.object({
 export const analyzeRequestSchema = z.object({
   test: testSchema,
   artifacts: z.array(artifactSchema).max(30).default([]),
+  runId: z.number().int().positive().optional(),
 });
 
 export const diagnosisSchema = z.object({

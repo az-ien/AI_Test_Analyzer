@@ -268,6 +268,7 @@ export function Results({
   analyzing,
   analyzeError,
   onAnalyze,
+  initialFilter,
 }: {
   run: Run;
   analyses: Record<number, Analysis>;
@@ -275,10 +276,11 @@ export function Results({
   analyzing?: { current: number; total: number };
   analyzeError?: string;
   onAnalyze: () => void;
+  initialFilter?: Filter;
 }) {
   const { tests, artifacts } = run.report;
   const pending = tests.filter((test) => test.status === 'failed' || test.status === 'flaky').length;
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(initialFilter ?? 'all');
   const [query, setQuery] = useState('');
   const [longest, setLongest] = useState(false);
   const [page, setPage] = useState(0);

@@ -6,6 +6,7 @@ import example from '../../examples/playwright.json' with { type: 'json' };
 import { limits } from '../../shared/report.js';
 import { analyzeFailure, analysisStatus } from './analysis/analyze.js';
 import { analyzeRequestSchema } from './analysis/schema.js';
+import { compareRuns, getRun, historyOverview, listRuns, saveAnalysis, saveRun } from './history/store.js';
 import { InputError } from './security.js';
 import { parseReport } from './ingestion/report.js';
 import { addArtifacts } from './ingestion/artifacts.js';
@@ -45,6 +46,7 @@ app.post('/api/analyze', express.json({ limit: '1mb' }), async (req, res) => {
   analyzing++;
   try {
     const analysis = await analyzeFailure(parsed.data.test, parsed.data.artifacts);
+    if (parsed.data.runId) saveAnalysis(parsed.data.runId, analysis);
     logger.info({ testId: analysis.testId, category: analysis.category, mode: analysis.mode }, 'Analyzed failure');
     res.json(analysis);
   } finally {
@@ -78,10 +80,33 @@ app.post(
     if (!report) throw new InputError('A JSON report is required.', 400);
     const run = parseReport(report.originalname, report.buffer);
     await addArtifacts(run, files.artifacts ?? []);
-    logger.info({ tests: run.tests.length, artifacts: run.artifacts.length }, 'Parsed report');
-    res.json(run);
+    const runId = saveRun(run);
+    logger.info({ tests: run.tests.length, artifacts: run.artifacts.length, runId }, 'Parsed report');
+    res.json({ ...run, runId });
   },
 );
+
+function runId(value: string) {
+  const id = Number(value);
+  if (!Number.isInteger(id) || id < 1) throw new InputError('Use a saved run id.', 400);
+  return id;
+}
+
+app.get('/api/runs', (_req, res) => {
+  res.json(listRuns());
+});
+
+app.get('/api/history', (_req, res) => {
+  res.json(historyOverview());
+});
+
+app.get('/api/runs/:id', (req, res) => {
+  res.json(getRun(runId(req.params.id)));
+});
+
+app.get('/api/compare', (req, res) => {
+  res.json(compareRuns(runId(String(req.query.left ?? '')), runId(String(req.query.right ?? ''))));
+});
 
 if (process.argv.includes('--static')) {
   app.use(express.static(fileURLToPath(new URL('../../../frontend/dist/', import.meta.url))));
