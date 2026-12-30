@@ -443,6 +443,41 @@ main {
   color: var(--muted);
   transition: transform 0.15s;
 }
+.analysisBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  margin-top: 20px;
+  padding: 20px 25px;
+}
+.analysisBar h2 {
+  margin-bottom: 4px;
+}
+.diagnosis {
+  margin: 14px 0 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.diagnosisHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+.diagnosisHead span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.diagnosis ul,
+.diagnosis ol {
+  margin: 6px 0 12px 18px;
+}
+.diagnosis li + li {
+  margin-top: 4px;
+}
 .details {
   background: var(--subtle);
   padding: 20px 28px;
@@ -596,6 +631,11 @@ pre {
     flex-direction: column;
     align-items: stretch;
     gap: 14px;
+  }
+  .analysisBar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
   }
   .metadata {
     font-size: 12px;

@@ -4,6 +4,8 @@ import multer from 'multer';
 import pino from 'pino';
 import example from '../../examples/playwright.json' with { type: 'json' };
 import { limits } from '../../shared/report.js';
+import { analyzeFailure, analysisStatus } from './analysis/analyze.js';
+import { analyzeRequestSchema } from './analysis/schema.js';
 import { InputError } from './security.js';
 import { parseReport } from './ingestion/report.js';
 import { addArtifacts } from './ingestion/artifacts.js';
@@ -28,6 +30,26 @@ app.use('/api', (req, res, next) => {
 
 app.get('/api/example', (_req, res) => {
   res.json(parseReport('playwright.json', Buffer.from(JSON.stringify(example))));
+});
+
+app.get('/api/analysis', (_req, res) => {
+  res.json(analysisStatus());
+});
+
+let analyzing = 0;
+app.post('/api/analyze', express.json({ limit: '1mb' }), async (req, res) => {
+  if (!req.is('application/json')) throw new InputError('Expected a JSON analysis request.', 400);
+  if (analyzing >= 2) throw new InputError('Two analyses are already in progress. Try again shortly.', 429);
+  const parsed = analyzeRequestSchema.safeParse(req.body);
+  if (!parsed.success) throw new InputError('Send one failed or flaky test and optional artifact metadata.', 400);
+  analyzing++;
+  try {
+    const analysis = await analyzeFailure(parsed.data.test, parsed.data.artifacts);
+    logger.info({ testId: analysis.testId, category: analysis.category, mode: analysis.mode }, 'Analyzed failure');
+    res.json(analysis);
+  } finally {
+    analyzing--;
+  }
 });
 
 let active = 0;
@@ -69,10 +91,14 @@ const onError: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(err.status).json({ error: err.message });
     return;
   }
+  if (err instanceof SyntaxError) {
+    res.status(400).json({ error: 'Invalid JSON analysis request.' });
+    return;
+  }
   logger.error('Unexpected request failure');
   res.status(500).json({ error: 'Unable to process this request.' });
 };
 app.use(onError);
 const port = Number(process.env.PORT ?? 3100);
 const server = app.listen(port, '127.0.0.1', () => logger.info({ port }, 'Analyzer listening on loopback'));
-server.requestTimeout = 60000;
+server.requestTimeout = 90000;

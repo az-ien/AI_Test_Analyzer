@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Activity, CalendarDays, FileJson2, FlaskConical, Moon, ShieldCheck, Sun, Timer } from 'lucide-react';
+import type { Analysis, AnalysisStatus } from '../../shared/analysis';
 import { Guide, UploadReport, type Run } from './Upload';
 import { Results, elapsed } from './Results';
 import '@fontsource-variable/inter';
@@ -11,6 +12,10 @@ function App() {
   const [error, setError] = useState(false);
   const [version, setVersion] = useState(0);
   const [dark, setDark] = useState(localStorage.getItem('theme') === 'dark');
+  const [status, setStatus] = useState<AnalysisStatus>();
+  const [analyses, setAnalyses] = useState<Record<number, Analysis>>({});
+  const [analyzing, setAnalyzing] = useState<{ current: number; total: number }>();
+  const [analyzeError, setAnalyzeError] = useState('');
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('theme', dark ? 'dark' : 'light');
@@ -23,7 +28,38 @@ function App() {
         setRun((current) => current ?? { report, files: [], sample: true });
       })
       .catch(() => setError(true));
+    fetch('/api/analysis')
+      .then(async (res) => {
+        if (res.ok) setStatus(await res.json());
+      })
+      .catch(() => undefined);
   }, []);
+  async function analyzeFailures() {
+    if (!run || analyzing) return;
+    const targets = run.report.tests.filter((test) => test.status === 'failed' || test.status === 'flaky');
+    setAnalyzeError('');
+    setAnalyses({});
+    try {
+      for (const [index, test] of targets.entries()) {
+        setAnalyzing({ current: index + 1, total: targets.length });
+        const response = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            test,
+            artifacts: run.report.artifacts.filter((artifact) => artifact.testId === test.id),
+          }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body?.error ?? 'Could not analyze this failure.');
+        setAnalyses((current) => ({ ...current, [test.id]: body }));
+      }
+    } catch (cause) {
+      setAnalyzeError(cause instanceof Error ? cause.message : 'Could not analyze this failure.');
+    } finally {
+      setAnalyzing(undefined);
+    }
+  }
   const { name, startedAt, duration, warnings } = run?.report ?? {};
   return (
     <>
@@ -85,6 +121,8 @@ function App() {
           <UploadReport
             onRun={(next) => {
               setRun(next);
+              setAnalyses({});
+              setAnalyzeError('');
               setVersion((v) => v + 1);
             }}
           />
@@ -95,7 +133,15 @@ function App() {
           </p>
         ))}
         {run ? (
-          <Results key={version} run={run} />
+          <Results
+            key={version}
+            run={run}
+            analyses={analyses}
+            status={status}
+            analyzing={analyzing}
+            analyzeError={analyzeError}
+            onAnalyze={analyzeFailures}
+          />
         ) : (
           <div className="panel p-8" role="status">
             {error ? 'Could not load the example. Check that the local API is running.' : 'Loading report…'}

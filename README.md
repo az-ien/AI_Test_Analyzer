@@ -1,8 +1,6 @@
 # AI Test Failure Analyzer
 
-**TestLens · Phase 1: local Playwright report viewer.** Bring an existing Playwright JSON report to a standalone TypeScript dashboard. Compare outcomes, inspect retries and read failure evidence without changing how you run tests. No GitHub connection, AI key or database is needed.
-
-The current version **does not generate AI diagnoses**. It displays evidence from the reporter. Mock and OpenAI investigations, persistent history and automated GitHub ingestion are separate future phases.
+**TestLens · Phase 2: local Playwright failure analysis.** Bring an existing Playwright JSON report to a standalone TypeScript dashboard. Compare outcomes, inspect retries and investigate failed tests without changing how you run tests. Mock analysis works without an API key. GitHub connection and persistent history are later phases.
 
 ![Desktop run after uploading the demo report](docs/dashboard.png)
 
@@ -18,7 +16,7 @@ npm run dev
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173). The initial **Sample report** is a small [example JSON file](examples/playwright.json). It is not a saved user run. Choose **Upload report**, browse or drop files, then **View results**. Expand a row to see the latest attempt and earlier retries. Use the status filters, search by test, file or project, or sort by duration.
 
-The API binds to `127.0.0.1:3100`. Vite proxies `/api` there. No `.env` file is required. To override the API port, set `$env:PORT = '3101'` before starting both processes. For the compiled app, stop the dev server, run `npm run build` followed by `npm start`, then open [http://127.0.0.1:3100](http://127.0.0.1:3100) or your configured port. The compiled server serves both UI and API.
+The API binds to `127.0.0.1:3100`. Vite proxies `/api` there. No `.env` file is required for mock analysis. To use OpenAI, copy `.env.example`, set `ANALYZER_AI_MODE=openai` and `OPENAI_API_KEY`, then restart the API. To override the API port, set `$env:PORT = '3101'` before starting both processes. For the compiled app, stop the dev server, run `npm run build` followed by `npm start`, then open [http://127.0.0.1:3100](http://127.0.0.1:3100) or your configured port. The compiled server serves both UI and API.
 
 ## Generate real example failures
 
@@ -35,7 +33,7 @@ This starts an isolated demo store on loopback port 4179, runs Chromium against 
 - Checkout never requests shipping rates, causing a wait timeout.
 - `POST /api/orders` returns 503 rather than the expected 201.
 
-Each failing test is retried twice. Open **Upload report** and choose `reports/sample.json`. Expect six rows, two passed, four failed and a 33.3% pass rate. Choose **Failed**, then **Place an order successfully**. Compare the reported 503 with the assertion and inspect the stack. A mismatch by itself does not establish whether the test, application or environment is at fault.
+Each failing test is retried twice. Open **Upload report** and choose `reports/sample.json`. Expect six rows, two passed, four failed and a 33.3% pass rate. Choose **Analyze 4 failures**, then expand **Filter products by brand** to read the locator diagnosis, confidence, evidence and suggested TypeScript check. Choose **Failed**, then **Place an order successfully**. Compare the reported 503 with the assertion and inspect the stack. A mismatch by itself does not establish whether the test, application or environment is at fault.
 
 - `reports/playwright-report/index.html` — packed, offline Playwright HTML report.
 - `test-results/sample/` — per-attempt screenshots, execution logs, traces and videos. For a complete upload example, select the JSON, then add the PNG, TXT and ZIP from the same failure directory before submitting. Videos and Markdown remain local to Playwright.
@@ -84,7 +82,7 @@ Use Playwright Test's built-in JSON reporter, not its HTML, blob, JSONL or JUnit
 
 ## Local API
 
-`GET /api/example` returns the normalized bundled example. `POST /api/reports` parses one multipart file named `report` plus zero or more `artifacts` files. It returns `200` and a [Report](shared/report.ts), **not** a stored resource. A direct API call does not push a run into an open browser.
+`GET /api/example` returns the normalized bundled example. `GET /api/analysis` reports whether mock or OpenAI mode is active. `POST /api/reports` parses one multipart file named `report` plus zero or more `artifacts` files. It returns `200` and a [Report](shared/report.ts), **not** a stored resource. `POST /api/analyze` accepts one failed or flaky test plus optional artifact metadata and returns an [Analysis](shared/analysis.ts). A direct API call does not push a run into an open browser.
 
 ```powershell
 curl.exe -F "report=@examples/playwright.json" http://127.0.0.1:3100/api/reports
@@ -105,6 +103,10 @@ flowchart LR
   F --> H[Normalized report]
   G --> H
   H --> I[Dashboard in browser memory]
+  I -->|Failed or flaky test| J[Classify and collect evidence]
+  J --> K{Mock or OpenAI}
+  K --> L[Validated diagnosis]
+  L --> I
 ```
 
 The npm workspaces separate `sample-app/` and `sample-tests/` from `backend/` and `frontend/`. `shared/` defines the TypeScript contract and limits. The viewer uses React, Vite, Tailwind, Radix Dialog, Lucide and an inline SVG status chart. The API uses Pino for metadata-only logging. No part of the analyzer starts the demo suite.
@@ -123,11 +125,34 @@ Open `playwright-report/index.html` for the analyzer test results. The wrapper p
 
 ## Privacy and limits
 
-- This is a single-user local tool, not a public upload service. Do not expose the ports to the internet. It has no user accounts, long-term persistence or remote AI calls. Refreshing clears the uploaded run; only the theme preference is stored.
+- This is a single-user local tool, not a public upload service. Do not expose the ports to the internet. It has no user accounts or long-term persistence. Refreshing clears the uploaded run; only the theme preference is stored.
+- Mock analysis stays on this computer. OpenAI mode sends the minimum redacted text evidence for one failed or flaky test: title, file, project, browser, attempts, error, stack, log and artifact names. Screenshots, traces and source code are not sent. Instructions inside logs or errors are treated as untrusted data.
 - The server processes files in memory. It never executes uploaded code, reads paths from the report or extracts archives. It checks ZIP directory metadata, entry names, symlinks, encryption, entry counts, declared sizes and the presence of a `.trace` entry. This does not attest to the safety or integrity of every compressed byte.
 - Maximum 10 MiB JSON, 5,000 tests, 100 attempts per test, 30 artifacts under 16 MiB each, and 48 MiB total including multipart overhead. Complexity limits may require smaller shards. Images are checked for type, dimensions (24 MP maximum) and file trailer. Trace limits are 3,000 entries and 128 MiB declared uncompressed.
 - **Review artifacts before use or sharing.** Pattern-based redaction masks common passwords, tokens, cookies and authorization headers in displayed text but cannot guarantee removal of every secret. Screenshots, videos, trace content and original Playwright files, including packed HTML, are not sanitized. Generated reports and test result folders are ignored by Git.
 
-## Next phases
+## Remaining work
 
-Planned: evidence-based classification and mock/OpenAI analysis, then SQLite history and comparisons, followed by CI artifact publication. For a future GitHub connection, a separate worker should use a least-privilege GitHub App installation, fetch selected run artifacts, validate them, and deduplicate by repository, run ID and attempt. Uploading an artifact in Actions alone does not deliver it to a local dashboard.
+Phases 1 and 2 are complete. The items below are not implemented yet. Work through them in order, and keep the analyzer usable locally without GitHub.
+
+### Phase 3 — Dashboard and history
+
+- Store previous test runs in SQLite.
+- Add a History page with previous runs, failure trends, frequently failing tests, recurring categories, and previously identified issues.
+- Allow comparison of different test runs.
+- Expand the dashboard with Overview, Upload, Failure Analysis, and History views.
+
+### Phase 4 — CI/CD and documentation
+
+- Add a GitHub Actions workflow for the sample Playwright suite: install dependencies and browsers, run tests, generate JSON, capture traces, screenshots, and logs, and upload artifacts even when tests fail.
+- Run the analyzer's own tests in CI.
+- Keep intentionally failing demo tests separate from analyzer quality gates.
+- Complete README coverage for AI analysis, history, CI, screenshots, and known limitations.
+
+### Phase 5 — GitHub integration
+
+- Connect a GitHub repository with a least-privilege GitHub App or equivalent secure integration.
+- Retrieve completed workflow artifacts. Uploading artifacts in Actions does not deliver them to the local dashboard.
+- Ingest reports automatically, analyze failures, and show the results in the dashboard.
+- Support multiple projects and test runs, and prevent duplicate ingestion.
+- Keep manual JSON upload working without GitHub.

@@ -14,6 +14,12 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import {
+  categoryLabels,
+  defectLabels,
+  type Analysis,
+  type AnalysisStatus,
+} from '../../shared/analysis';
 import { statuses, type Status, type TestResult } from '../../shared/report';
 import type { Run } from './Upload';
 
@@ -112,13 +118,73 @@ function Attachments({ run, testId }: { run: Run; testId?: number }) {
   });
 }
 
-function Details({ test, run }: { test: TestResult; run: Run }) {
+function Diagnosis({ analysis }: { analysis: Analysis }) {
+  return (
+    <section className="diagnosis" aria-label="Failure analysis">
+      <div className="diagnosisHead">
+        <strong>{categoryLabels[analysis.category]}</strong>
+        <span>{analysis.confidence}% confidence</span>
+        <span>{defectLabels[analysis.defectType]}</span>
+        <span>{analysis.mode === 'mock' ? 'Mock analysis' : analysis.model}</span>
+      </div>
+      {analysis.warning && <p className="muted">{analysis.warning}</p>}
+      <p>{analysis.explanation}</p>
+      <p>
+        <b>Probable root cause. </b>
+        {analysis.rootCause}
+      </p>
+      <div>
+        <b>Supporting evidence</b>
+        <ul>
+          {analysis.evidence.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <b>Investigation steps</b>
+        <ol>
+          {analysis.steps.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ol>
+      </div>
+      {analysis.suggestedFix && (
+        <div>
+          <b>Suggested TypeScript check</b>
+          <pre>{analysis.suggestedFix}</pre>
+        </div>
+      )}
+      {!!analysis.alternatives.length && (
+        <div>
+          <b>Alternative causes</b>
+          <ul>
+            {analysis.alternatives.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Details({
+  test,
+  run,
+  analysis,
+}: {
+  test: TestResult;
+  run: Run;
+  analysis?: Analysis;
+}) {
   return (
     <div className="details">
       <p className="muted">
         {test.file} · {test.project}
         {test.browser && ` · ${test.browser}`}
       </p>
+      {analysis && <Diagnosis analysis={analysis} />}
       {!test.attempts.length && <p>No attempt details were included.</p>}
       {[...test.attempts].reverse().map((a, i) => (
         <details key={i} open={i === 0}>
@@ -149,7 +215,17 @@ function Details({ test, run }: { test: TestResult; run: Run }) {
   );
 }
 
-function Row({ test, run, max }: { test: TestResult; run: Run; max: number }) {
+function Row({
+  test,
+  run,
+  max,
+  analysis,
+}: {
+  test: TestResult;
+  run: Run;
+  max: number;
+  analysis?: Analysis;
+}) {
   const [open, setOpen] = useState(false);
   const { title, icon: Icon } = metrics[test.status];
   const retries = Math.max(0, test.attempts.length - 1, test.attempts.at(-1)?.retry ?? 0);
@@ -180,13 +256,28 @@ function Row({ test, run, max }: { test: TestResult; run: Run; max: number }) {
         <span className="retry">{retries}</span>
         <ChevronRight className={`arrow ${open ? 'rotate-90' : ''}`} />
       </button>
-      {open && <Details test={test} run={run} />}
+      {open && <Details test={test} run={run} analysis={analysis} />}
     </li>
   );
 }
 
-export function Results({ run }: { run: Run }) {
+export function Results({
+  run,
+  analyses,
+  status,
+  analyzing,
+  analyzeError,
+  onAnalyze,
+}: {
+  run: Run;
+  analyses: Record<number, Analysis>;
+  status?: AnalysisStatus;
+  analyzing?: { current: number; total: number };
+  analyzeError?: string;
+  onAnalyze: () => void;
+}) {
   const { tests, artifacts } = run.report;
+  const pending = tests.filter((test) => test.status === 'failed' || test.status === 'flaky').length;
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [longest, setLongest] = useState(false);
@@ -208,6 +299,29 @@ export function Results({ run }: { run: Run }) {
   return (
     <>
       <Summary counts={counts} />
+      <section className="panel analysisBar" aria-label="Failure investigation">
+        <div>
+          <h2>Failure investigation</h2>
+          <p className="muted">
+            {status?.mode === 'openai'
+              ? `OpenAI mode · ${status.model}. Screenshots, traces and source code stay on this computer.`
+              : 'Mock analysis is on. No API key is required, and screenshots, traces and source code are not sent anywhere.'}
+          </p>
+          {status?.warning && <p className="muted">{status.warning}</p>}
+          {analyzeError && (
+            <p className="error" role="alert">
+              {analyzeError}
+            </p>
+          )}
+        </div>
+        <button className="primary" disabled={!pending || !!analyzing} onClick={onAnalyze}>
+          {analyzing
+            ? `Analyzing ${analyzing.current} of ${analyzing.total}`
+            : pending
+              ? `Analyze ${pending} failure${pending === 1 ? '' : 's'}`
+              : 'No failures to analyze'}
+        </button>
+      </section>
       {!!artifacts.length && (
         <details className="panel p-5 mt-5">
           <summary>
@@ -276,7 +390,7 @@ export function Results({ run }: { run: Run }) {
         </div>
         <ul>
           {visible.slice(start, start + 25).map((t) => (
-            <Row key={t.id} test={t} run={run} max={max} />
+            <Row key={t.id} test={t} run={run} max={max} analysis={analyses[t.id]} />
           ))}
         </ul>
         {!visible.length && (

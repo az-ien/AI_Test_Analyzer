@@ -38,6 +38,11 @@ test('Dashboard /: upload JSON, filter, sort, search, and expand the actual erro
   await expect(page.getByText(/^Attempt \d/)).toHaveCount(sample ? 3 : 1);
   await page.getByText('Stack trace', { exact: true }).first().click();
   await expect(page.locator('details[open] details[open] pre')).toContainText('.spec.ts');
+  await page.getByRole('button', { name: /Analyze \d+ failures/ }).click();
+  await expect(page.getByRole('button', { name: /Analyze \d+ failures/ })).toBeEnabled();
+  await expect(page.getByLabel('Failure analysis')).toContainText('Locator failure');
+  await expect(page.getByLabel('Failure analysis')).toContainText('Mock analysis');
+  await expect(page.getByLabel('Failure analysis')).toContainText('confidence');
   await page.getByLabel('Clear search').click();
   await page.getByRole('button', { name: /^Passed/ }).click();
   await expect(page.getByRole('listitem')).toHaveCount(2);
