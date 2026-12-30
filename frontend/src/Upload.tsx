@@ -8,6 +8,7 @@ export interface Run {
   report: Report;
   files: File[];
   sample: boolean;
+  runId?: number;
 }
 
 export function Modal({
@@ -52,7 +53,7 @@ export function Guide() {
           trace ZIPs. Files with ambiguous names stay under run attachments.
         </p>
         <p className="my-4">
-          This local viewer keeps one run in memory. Refreshing clears your data and restores the example.
+          Uploaded runs are saved in a local SQLite history. The sample report is not stored.
         </p>
         <a
           className="primary"
@@ -116,7 +117,8 @@ export function UploadReport({ onRun }: { onRun: (run: Run) => void }) {
         setError(request.response?.error ?? 'Could not read this report. Check the local server.');
         return;
       }
-      onRun({ report: request.response, files: artifacts, sample: false });
+      const { runId, ...report } = request.response;
+      onRun({ report, files: artifacts, sample: false, runId });
       setOpen(false);
       setFiles([]);
     };
@@ -193,8 +195,8 @@ export function UploadReport({ onRun }: { onRun: (run: Run) => void }) {
         )}
         <div className="muted flex items-start gap-2 my-5 text-[13px]">
           <ShieldAlert className="shrink-0" size={18} />
-          Artifacts may contain sensitive data. Review them first. Processing stays on this computer and
-          refreshing clears the run.
+          Artifacts may contain sensitive data. Review them first. Processing stays on this computer. The
+          normalized report is saved locally; screenshot files are not kept after refresh.
         </div>
         <div className="flex justify-end gap-3">
           <Dialog.Close className="plain" disabled={busy}>

@@ -51,6 +51,24 @@ test('Dashboard /: upload JSON, filter, sort, search, and expand the actual erro
   await expect(page.getByRole('listitem')).toHaveCount(6);
 });
 
+test('Dashboard /: saved history lists an uploaded run and opens failure analysis', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Upload report' }).click();
+  await page.getByLabel('Report and artifacts').setInputFiles('examples/playwright.json');
+  await page.getByRole('button', { name: 'View results' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: /Analyze \d+ failures/ }).click();
+  await expect(page.getByRole('button', { name: /Analyze \d+ failures/ })).toBeEnabled();
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await expect(page.getByLabel('Saved runs')).toContainText('playwright.json');
+  await expect(page.getByLabel('Frequently failing tests')).toContainText('Filter products by brand');
+  await expect(page.getByLabel('Recurring categories')).toContainText('Locator failure');
+  await page.getByRole('button', { name: 'Failure analysis' }).click();
+  await expect(page.getByRole('heading', { name: 'Failure analysis' })).toBeVisible();
+  await expect(page.getByRole('listitem')).toHaveCount(4);
+});
+
 test('Dashboard /: malformed JSON leaves the previous report intact', async ({ page }) => {
   await page.goto('/');
   await page.getByText('Upload report').click();
