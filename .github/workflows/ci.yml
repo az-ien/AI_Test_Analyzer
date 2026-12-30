@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  analyzer:
+    name: Analyzer tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: true
+      ANALYZER_AI_MODE: mock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: analyzer-playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+
+  sample:
+    name: Sample suite artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Run the intentionally failing demo suite
+        continue-on-error: true
+        run: npm run test:sample
+      - name: Confirm the demo produced the expected failures
+        run: node scripts/check-sample-report.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sample-playwright-artifacts
+          path: |
+            reports/sample.json
+            reports/playwright-report
+            test-results/sample
+          if-no-files-found: error

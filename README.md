@@ -1,8 +1,10 @@
 # AI Test Failure Analyzer
 
-**TestLens · Phase 3: local Playwright failure analysis and history.** Bring an existing Playwright JSON report to a standalone TypeScript dashboard. Compare outcomes, inspect retries, investigate failed tests and review saved runs without changing how you run tests. Mock analysis works without an API key. GitHub connection is a later phase.
+**TestLens · Phase 4: local Playwright analysis, history and CI.** Bring an existing Playwright JSON report to a standalone TypeScript dashboard. Compare outcomes, inspect retries, investigate failed tests and review saved runs without changing how you run tests. Mock analysis works without an API key. GitHub connection is a later phase.
 
 ![Desktop run after uploading the demo report](docs/dashboard.png)
+
+![Mobile run overview](docs/mobile.png)
 
 ## Quick start
 
@@ -38,6 +40,16 @@ Each failing test is retried twice. Open **Upload report** and choose `reports/s
 - `reports/playwright-report/index.html` — packed, offline Playwright HTML report.
 - `test-results/sample/` — per-attempt screenshots, execution logs, traces and videos. For a complete upload example, select the JSON, then add the PNG, TXT and ZIP from the same failure directory before submitting. Videos and Markdown remain local to Playwright.
 - To inspect a trusted trace, use `npx playwright show-trace "path/to/trace.zip"` on your machine.
+
+## AI analysis
+
+Mock analysis is the default. It classifies each failed or flaky test as a locator, assertion, timeout, application, API, network, flaky, environment/configuration or unknown failure. The diagnosis includes a plain-English explanation, probable root cause, supporting evidence, investigation steps, a suggested TypeScript check when the evidence supports one, a confidence score, alternative causes, and whether the issue looks like an automation defect, application defect, environment problem or insufficient evidence.
+
+OpenAI mode uses `OPENAI_API_KEY`, `OPENAI_MODEL`, `OPENAI_TIMEOUT_MS` and `OPENAI_MAX_RETRIES`. Responses are requested as structured JSON and validated with Zod. If the model call fails or returns an invalid payload, TestLens falls back to mock analysis. Instructions inside errors and logs are treated as untrusted data. Screenshots, traces and source code are not sent to the model.
+
+## History
+
+Uploaded reports are stored in `data/analyzer.sqlite`. The sample report is not saved. **History** lists previous runs, pass-rate trends, frequently failing tests, recurring categories and previously identified issues. Open a saved run to inspect it again, or compare two runs to see status changes. Screenshot files are not kept after refresh; the normalized report and diagnoses are.
 
 ## Use another TypeScript Playwright project
 
@@ -88,7 +100,7 @@ Use Playwright Test's built-in JSON reporter, not its HTML, blob, JSONL or JUnit
 curl.exe -F "report=@examples/playwright.json" http://127.0.0.1:3100/api/reports
 ```
 
-Errors have the shape `{ "error": "..." }`. The API rejects malformed submissions (400), cross-site browser requests (403), missing content length (411), excessive size or complexity (413), invalid report or artifact contents (422), and excess concurrent uploads (429).
+Errors have the shape `{ "error": "..." }`. The API rejects malformed submissions (400), cross-site browser requests (403), missing content length (411), excessive size or complexity (413), invalid report or artifact contents (422), a missing saved run (404), and excess concurrent uploads (429).
 
 ## Architecture
 
@@ -113,6 +125,15 @@ flowchart LR
 
 The npm workspaces separate `sample-app/` and `sample-tests/` from `backend/` and `frontend/`. `shared/` defines the TypeScript contract and limits. The viewer uses React, Vite, Tailwind, Radix Dialog, Lucide and an inline SVG status chart. The API uses Pino for metadata-only logging. No part of the analyzer starts the demo suite.
 
+## Continuous integration
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pushes to `main` and on pull requests.
+
+- **Analyzer tests** install dependencies and Chromium, then run typecheck, the production build and `npm test`. This job is the quality gate.
+- **Sample suite artifacts** run `npm run test:sample`. The four intentional demo failures are expected, so that job does not fail CI for those failures. It checks that `reports/sample.json` contains 2 passes and 4 failures, then uploads the JSON report, packed HTML report, screenshots, logs and traces even though Playwright exits with code 1.
+
+The analyzer suite and the demo suite stay separate. A red demo run is evidence for TestLens, not a failed analyzer build.
+
 ## Verification
 
 ```powershell
@@ -133,16 +154,17 @@ Open `playwright-report/index.html` for the analyzer test results. The wrapper p
 - Maximum 10 MiB JSON, 5,000 tests, 100 attempts per test, 30 artifacts under 16 MiB each, and 48 MiB total including multipart overhead. Complexity limits may require smaller shards. Images are checked for type, dimensions (24 MP maximum) and file trailer. Trace limits are 3,000 entries and 128 MiB declared uncompressed.
 - **Review artifacts before use or sharing.** Pattern-based redaction masks common passwords, tokens, cookies and authorization headers in displayed text but cannot guarantee removal of every secret. Screenshots, videos, trace content and original Playwright files, including packed HTML, are not sanitized. Generated reports and test result folders are ignored by Git.
 
+## Known limitations
+
+- TestLens does not run the external Playwright project. It analyzes a report after the tests have finished.
+- Mock analysis is rule-based. It can miss unusual failures and should be treated as a starting point, not a confirmed root cause.
+- History stores the normalized report and diagnoses, not the original screenshot, video or trace files.
+- CI publishes sample artifacts for download. Uploading those artifacts does not load them into a local dashboard.
+- GitHub repository connection, automatic artifact retrieval and multi-project sync are not implemented yet.
+
 ## Remaining work
 
-Phases 1, 2 and 3 are complete. The items below are not implemented yet. Work through them in order, and keep the analyzer usable locally without GitHub.
-
-### Phase 4 — CI/CD and documentation
-
-- Add a GitHub Actions workflow for the sample Playwright suite: install dependencies and browsers, run tests, generate JSON, capture traces, screenshots, and logs, and upload artifacts even when tests fail.
-- Run the analyzer's own tests in CI.
-- Keep intentionally failing demo tests separate from analyzer quality gates.
-- Complete README coverage for AI analysis, history, CI, screenshots, and known limitations.
+Phases 1, 2, 3 and 4 are complete. The items below are not implemented yet. Keep the analyzer usable locally without GitHub.
 
 ### Phase 5 — GitHub integration
 
