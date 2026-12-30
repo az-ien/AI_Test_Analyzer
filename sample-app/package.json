@@ -1,0 +1,6 @@
+{
+  "name": "@analyzer/demo-store",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "tsx server.ts" }
+}

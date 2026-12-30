@@ -1,0 +1,59 @@
+{
+  "stats": { "startTime": "2026-12-30T06:48:22Z", "duration": 27400 },
+  "suites": [
+    {
+      "title": "Storefront",
+      "specs": [
+        {
+          "title": "Filter products by brand",
+          "file": "search.spec.ts",
+          "tests": [{
+            "projectName": "chromium", "status": "unexpected",
+            "results": [{
+              "status": "failed", "duration": 1436,
+              "error": {
+                "message": "Error: expect(locator).toBeVisible() failed\nLocator: getByRole('button', { name: 'Filter by brand' })\nTimeout: 1200ms\nError: element(s) not found",
+                "stack": "at search.spec.ts:32:47"
+              },
+              "attachments": [{ "name": "screenshot", "path": "filter.png" }]
+            }]
+          }]
+        },
+        {
+          "title": "Search returns three matching products",
+          "file": "search.spec.ts",
+          "tests": [{
+            "projectName": "chromium",
+            "results": [{ "status": "failed", "duration": 1553, "error": { "message": "Expected count: 3\nReceived count: 1", "stack": "at search.spec.ts:38:34" } }]
+          }]
+        },
+        {
+          "title": "Sign in with valid credentials",
+          "file": "login.spec.ts",
+          "tests": [{ "projectName": "chromium", "results": [{ "status": "passed", "duration": 601 }] }]
+        },
+        {
+          "title": "Reject an invalid password",
+          "file": "login.spec.ts",
+          "tests": [{ "projectName": "chromium", "results": [{ "status": "passed", "duration": 291 }] }]
+        },
+        {
+          "title": "Load shipping rates at checkout",
+          "file": "checkout.spec.ts",
+          "tests": [{
+            "projectName": "chromium",
+            "results": [{ "status": "timedOut", "duration": 1780, "error": { "message": "TimeoutError: page.waitForResponse exceeded 1500ms while waiting for /api/shipping", "stack": "at checkout.spec.ts:44:18" } }]
+          }]
+        },
+        {
+          "title": "Place an order successfully",
+          "file": "checkout.spec.ts",
+          "tests": [{
+            "projectName": "chromium",
+            "results": [{ "status": "failed", "duration": 352, "error": { "message": "POST /api/orders: Order service unavailable\nExpected: 201\nReceived: 503", "stack": "at checkout.spec.ts:51:10" } }]
+          }]
+        }
+      ]
+    }
+  ]
+}
